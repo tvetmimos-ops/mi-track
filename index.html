@@ -93,6 +93,13 @@ mark{background:light-dark(#ffd9cc,#5a2414);color:inherit;border-radius:3px}
 .paper .rt td.n{text-align:right;width:34px}.paper .rt td.dt{width:118px;white-space:nowrap}
 .paper .rt ul{margin:0;padding-left:16px}
 .paper .rt tr.miss td{color:#999;font-style:italic}
+.ltools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 14px;align-items:end;margin-bottom:22px;max-width:1000px}
+.ltools .lwide{grid-column:span 2}.lrow{grid-column:1/-1;display:flex;gap:24px;flex-wrap:wrap;margin:-4px 0 8px}
+.ldays b{display:flex;align-items:center;min-height:44px;font-size:17px}
+.lbtns{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.paper .lt th{width:150px;background:#f0f0f0}.paper .lt td,.paper .lt th{padding:8px 10px;font-size:13px}
+.appr{display:flex;gap:22px;margin-top:10px;font-size:13px}
+@media(max-width:760px){.ltools{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .paper .tot{margin-top:8px;font-size:12px}
 .sig{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;break-inside:avoid}
 .sig .ln{border-top:1px solid #111;margin-top:46px;padding-top:4px}
@@ -118,7 +125,7 @@ pre.json{max-height:220px;overflow:auto;background:var(--card);border:1px solid 
 @media(max-width:760px){.bandin{grid-template-columns:minmax(0,1fr)}.entry{grid-template-columns:64px minmax(0,1fr)}.entry .act{grid-column:2}.entry .d b{font-size:28px}.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.paper{padding:8mm 5mm;font-size:11.5px}.sig{gap:16px}.paper .rt td.dt{width:auto;white-space:normal}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
-@media print{body>*:not(main),.band,.rtools,.bar,.sec>h2,.sec>.sub,header.top{display:none!important}main>section:not(#v-report){display:none!important}.paperwrap{background:none;padding:0}.paper{box-shadow:none;width:auto;padding:0}@page{size:A4;margin:14mm}}
+@media print{body>*:not(main),.band,.rtools,.bar,.sec>h2,.sec>.sub,header.top{display:none!important}main>section[hidden]{display:none!important}.ltools{display:none!important}.paperwrap{background:none;padding:0}.paper{box-shadow:none;width:auto;padding:0}@page{size:A4;margin:14mm}}
 </style>
 </head>
 <body>
@@ -127,6 +134,7 @@ pre.json{max-height:220px;overflow:auto;background:var(--card);border:1px solid 
   <nav class="tabs" aria-label="Views">
     <a href="#entries" data-v="entries">Daily log</a>
     <a href="#report" data-v="report">Monthly report</a>
+    <a href="#leave" data-v="leave">Apply leave</a>
     <a href="#profile" data-v="profile">Profile</a>
     <a href="#backup" data-v="backup">Backup</a>
   </nav>
@@ -169,6 +177,22 @@ pre.json{max-height:220px;overflow:auto;background:var(--card);border:1px solid 
     <span class="status" id="rSt"></span>
   </div>
   <div class="paperwrap"><div class="paper" id="paper"></div></div>
+</div></section>
+
+<section id="v-leave" hidden><div class="wrap sec">
+  <h2>Leave application</h2>
+  <p class="sub">Fill in the dates and reason. The number of days is counted for you, and the form below updates as you type. Save it as PDF to send or print for your supervisor.</p>
+  <form id="lForm" class="ltools" onsubmit="return false">
+    <label class="f"><span>Leave type</span><select id="lType"><option>Annual leave</option><option>Medical leave</option><option>Emergency leave</option><option>Unpaid leave</option><option>Replacement leave</option><option>Other</option></select></label>
+    <label class="f"><span>From</span><input type="date" id="lFrom"></label>
+    <label class="f"><span>To</span><input type="date" id="lTo"></label>
+    <div class="f ldays"><span>Number of days</span><b id="lDays">1</b></div>
+    <div class="lrow"><label class="chk"><input type="checkbox" id="lHalf"> Half day</label><label class="chk"><input type="checkbox" id="lWe"> Count Sat &amp; Sun</label></div>
+    <label class="f lwide"><span>Reason</span><textarea id="lReason" rows="2" placeholder="e.g. Family matters"></textarea></label>
+    <label class="f lwide"><span>Contact during leave (optional)</span><input id="lContact" placeholder="Phone number"></label>
+    <div class="lbtns"><button type="button" class="btn pri" id="lPdf">Save as PDF</button><button type="button" class="btn" id="lPrint">Print</button><label class="chk"><input type="checkbox" id="lSig" checked> Add my signature</label><span class="status" id="lSt"></span></div>
+  </form>
+  <div class="paperwrap"><div class="paper" id="lpaper"></div></div>
 </div></section>
 
 <section id="v-profile" hidden><div class="wrap sec">
@@ -305,7 +329,7 @@ async function connect(){
       if(snap.empty&&(S.entries.length||PF.some(k=>S.profile[k]))){persistMonths();persistProfile();return}
       if(snap.empty){seeding=true;db.doc('seed/backup').get().then(sd=>{const v=sd.exists&&sd.data();if(!v||!Array.isArray(v.entries))return;
         S.entries=sortE(v.entries.map(norm).filter(e=>isDate(e.date)&&e.tasks.length));if(v.profile)PF.forEach(k=>S.profile[k]=String(v.profile[k]??''));
-        persistMonths();persistProfile();if(S.entries.length)month=S.entries[0].date.slice(0,7);render();toast('Loaded '+S.entries.length+' entries from your backup')}).catch(()=>{}).finally(()=>{seeding=false});return}
+        persistMonths();persistProfile();render();toast('Loaded '+S.entries.length+' entries from your backup')}).catch(()=>{}).finally(()=>{seeding=false});return}
     }
     if(pending||seeding){stash=snap;return}
     applySnap(snap);setSync('Saved to your account');
@@ -314,10 +338,10 @@ async function connect(){
 
 /* ---------- views ---------- */
 function route(){
-  const v=(location.hash||'#entries').slice(1);const ok=['entries','report','profile','backup'].includes(v)?v:'entries';
+  const v=(location.hash||'#entries').slice(1);const ok=['entries','report','leave','profile','backup'].includes(v)?v:'entries';
   $$('main>section').forEach(s=>s.hidden=s.id!=='v-'+ok);
   $$('nav.tabs a').forEach(a=>{if(a.dataset.v===ok)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  if(ok==='report')renderReport();if(ok==='profile')fillProfile();
+  if(ok==='report')renderReport();if(ok==='leave')renderLeave();if(ok==='profile')fillProfile();
 }
 function byDate(){const m={};for(const e of S.entries)(m[e.date]=m[e.date]||[]).push(e);return m}
 function render(){renderMonth();renderList();renderLists();if(!$('#v-report').hidden)renderReport()}
@@ -455,6 +479,51 @@ $('#rPdf').onclick=async()=>{$('#rSt').textContent='Preparing PDF…';try{const{
 $('#rPrint').onclick=()=>{const inFrame=window.self!==window.top;if(inFrame){$('#rSt').textContent='Printing is blocked inside Claude. Use Save as PDF, then print the file.';return}window.print()};
 $('#rMonth').onchange=renderReport;$('#rMiss').onchange=renderReport;$('#rSig').onchange=renderReport;
 
+/* ---------- leave application ---------- */
+const LK=['lType','lFrom','lTo','lHalf','lWe','lReason','lContact','lSig'];
+function leaveState(){const o={};LK.forEach(k=>{const el=$('#'+k);o[k]=el.type==='checkbox'?el.checked:el.value});return o}
+function leaveLoad(){let o=null;try{o=JSON.parse(localStorage.getItem('mitrack.leave')||'null')}catch(e){}
+  if(o)LK.forEach(k=>{const el=$('#'+k);if(o[k]==null)return;if(el.type==='checkbox')el.checked=o[k];else el.value=o[k]});
+  if(!isDate($('#lFrom').value))$('#lFrom').value=TODAY;if(!isDate($('#lTo').value)||$('#lTo').value<$('#lFrom').value)$('#lTo').value=$('#lFrom').value}
+function leaveDays(o){if(!isDate(o.lFrom)||!isDate(o.lTo)||o.lTo<o.lFrom)return 0;
+  if(o.lHalf)return 0.5;let n=0;for(let d=pd(o.lFrom);ymd(d)<=o.lTo;d.setDate(d.getDate()+1)){const w=d.getDay();if(o.lWe||(w&&w<6))n++}return n}
+function daysText(o){const n=leaveDays(o);return n===0.5?'0.5 day (half day)':n+(n===1?' day':' days')+(o.lWe?'':' (working days)')}
+function leaveRows(o){return[['Leave type',o.lType],['From',isDate(o.lFrom)?fmtD(o.lFrom):''],['To',isDate(o.lTo)?fmtD(o.lTo):''],['Number of days',daysText(o)],['Reason',o.lReason.trim()||'-'],...(o.lContact.trim()?[['Contact during leave',o.lContact.trim()]]:[])]}
+function renderLeave(){
+  const o=leaveState();try{localStorage.setItem('mitrack.leave',JSON.stringify(o))}catch(e){}
+  if(o.lHalf&&o.lTo!==o.lFrom){$('#lTo').value=o.lFrom;o.lTo=o.lFrom}
+  $('#lDays').textContent=daysText(o);const p=S.profile;const bad=!leaveDays(o);
+  $('#lSt').textContent=bad?'Check the dates: "To" must be on or after "From".':'';
+  const pf=[['Name',p.name],['Employee ID',p.employeeId],['Company',p.company],['Division',p.division],['Department',p.department],['Supervisor',p.supervisor]].filter(r=>r[1]);
+  $('#lpaper').innerHTML=`<img class="rlogo" src="${LOGO}" alt="MIMOS Academy"><h1 style="margin-bottom:14px">LEAVE APPLICATION</h1>
+  <table class="pf">${pf.map(r=>`<tr><td>${r[0]}</td><td>: ${esc(r[1])}</td></tr>`).join('')}</table>
+  <table class="rt lt">${leaveRows(o).map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1]).replace(/\n/g,'<br>')}</td></tr>`).join('')}</table>
+  <div class="sig"><div>Applied by:<div class="sw">${o.lSig?'<img id="lsigImg" alt="Signature">':''}</div><div class="ln">${esc(p.name||'')}<br><small>${esc(p.employeeId?'Employee ID: '+p.employeeId:'')}</small><br><small>Date: ${genDate()}</small></div></div>
+  <div>Approved by:<div class="sw"></div><div class="ln">${esc(p.supervisor||'Supervisor')}<br><small>Supervisor</small><br><small>Date:</small></div></div></div>`;
+  const im=$('#lsigImg');if(im)sigUrl().then(u=>{if(u)im.src=u});
+}
+async function buildLeavePdf(){
+  if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  if(!window.jspdf.jsPDF.API.autoTable)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+  const o=leaveState(),p=S.profile;const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});const W=doc.internal.pageSize.getWidth();
+  doc.addImage(LOGO,'JPEG',W/2-24,10,48,48*185/640);
+  doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('LEAVE APPLICATION',W/2,32,{align:'center'});doc.setFont('helvetica','normal');
+  const pf=[['Name',p.name],['Employee ID',p.employeeId],['Company',p.company],['Division',p.division],['Department',p.department],['Supervisor',p.supervisor]].filter(r=>r[1]).map(r=>[r[0],': '+r[1]]);
+  doc.autoTable({startY:40,body:pf,theme:'plain',styles:{fontSize:9.5,cellPadding:.8},columnStyles:{0:{cellWidth:32,textColor:70}},margin:{left:14,right:14}});
+  doc.autoTable({startY:doc.lastAutoTable.finalY+5,body:leaveRows(o),theme:'grid',styles:{fontSize:10,cellPadding:2.4,lineColor:150,lineWidth:.2,textColor:20,valign:'top'},columnStyles:{0:{cellWidth:48,fontStyle:'bold',fillColor:[240,240,240]}},margin:{left:14,right:14}});
+  const y=doc.lastAutoTable.finalY+8;const img=o.lSig?await sigUrl():'';
+  const sig=(x,label,name,role,dt,im)=>{doc.setFontSize(10);doc.text(label,x,y+6);if(im)doc.addImage(im,'PNG',x-2,y+8,64,25);doc.line(x,y+32,x+75,y+32);doc.text(name||'',x,y+37);doc.setFontSize(8.5);doc.setTextColor(90);doc.text(role,x,y+42);doc.text('Date:'+(dt?' '+dt:''),x,y+47);doc.setTextColor(0)};
+  sig(14,'Applied by:',p.name,p.employeeId?'Employee ID: '+p.employeeId:'Staff',genDate(),img);
+  const sx=W-14-75;sig(sx,'Approved by:',p.supervisor||'','Supervisor','');
+  return{blob:doc.output('blob'),name:`Leave-Application-${(p.shortName||p.name||'staff').replace(/[^\w-]+/g,'_')}-${o.lFrom}.pdf`};
+}
+$('#lForm').addEventListener('input',renderLeave);$('#lForm').addEventListener('change',renderLeave);
+$('#lFrom').addEventListener('change',()=>{if($('#lTo').value<$('#lFrom').value){$('#lTo').value=$('#lFrom').value;renderLeave()}});
+$('#lPdf').onclick=async()=>{if(!leaveDays(leaveState())){$('#lSt').textContent='Check the dates first.';return}$('#lSt').textContent='Preparing PDF…';try{const{blob,name}=await buildLeavePdf();const r=await saveFile(name,blob,'application/pdf');$('#lSt').textContent=r==='saved'?'PDF ready: '+name:'Save cancelled'}catch(e){$('#lSt').textContent='Could not build the PDF ('+(e&&e.code||e&&e.message||'error')+')'}};
+$('#lPrint').onclick=()=>{if(window.self!==window.top){$('#lSt').textContent='Printing is blocked inside Claude. Use Save as PDF, then print the file.';return}window.print()};
+
+leaveLoad();
+
 /* ---------- profile ---------- */
 function fillProfile(){const f=$('#pForm');PF.forEach(k=>f[k].value=S.profile[k]||'')}
 function saveProfile(){const f=$('#pForm');PF.forEach(k=>S.profile[k]=f[k].value.trim());persistProfile();renderLists();toast('Profile saved')}
@@ -507,7 +576,6 @@ document.addEventListener('keydown',ev=>{if(ev.target.closest('input,textarea,se
 window.addEventListener('hashchange',route);
 
 loadLocal();
-if(!S.entries.some(e=>e.date.startsWith(month))&&S.entries.length)month=S.entries[0].date.slice(0,7);
 render();route();connect();
 }
 </script>
