@@ -11,9 +11,9 @@
 /* VOICE: calm work tool, a logbook you trust; quick to open, quick to fill.
    IDEA: the month sheet pinned on the office board, days ticked off in red.
    PICTURE: a full-width vermilion month band with the day grid, logged days solid.
-   COLOUR and TYPE: white ground, black ink, vermilion #ff4a1c; Sofia Sans Condensed + Instrument Sans.
+   COLOUR and TYPE: white ground, black ink, MIMOS purple #92408a; Sofia Sans Condensed + Instrument Sans.
    LAYOUT: band on top, entries list below; report renders as an A4 sheet. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#141414,#f3eeea);--mute:light-dark(#62605c,#a9a29c);--line:light-dark(#e6e3df,#2c2522);--card:light-dark(#faf9f7,#1b1513);--acc:#ff4a1c;--acc-ink:light-dark(#c8310c,#ff7a55);--band:light-dark(#ff4a1c,#b8300f)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#141414,#f3eeea);--mute:light-dark(#62605c,#a9a29c);--line:light-dark(#e6e3df,#2c2522);--card:light-dark(#faf9f7,#1b1513);--acc:#92408a;--acc-ink:light-dark(#92408a,#d88fd0);--band:light-dark(#92408a,#6e2f68)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
@@ -68,7 +68,7 @@ label.f span{display:block;margin-bottom:4px;color:var(--mute);font-weight:500}
 .entry .act{display:flex;gap:4px;align-items:flex-start}
 .empty{padding:48px 0;text-align:center;color:var(--mute)}
 .empty h3{font-size:28px;color:var(--ink);margin-bottom:8px}
-mark{background:light-dark(#ffd9cc,#5a2414);color:inherit;border-radius:3px}
+mark{background:light-dark(#f3dcf0,#4a2246);color:inherit;border-radius:3px}
 .sec{padding-top:28px;padding-bottom:64px}
 .sec h2{font-size:clamp(32px,4.5vw,44px);margin-bottom:6px}
 .sub{color:var(--mute);margin:0 0 22px;max-width:70ch}
