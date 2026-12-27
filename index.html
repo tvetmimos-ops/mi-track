@@ -561,7 +561,7 @@ function openImport(text,name){
 }
 
 /* ---------- Google Drive backup (works on the website, not inside Claude) ---------- */
-const GCID_DEFAULT='';
+const GCID_DEFAULT='191763480664-5766ppq3ti6qtdahssg6ndit4epa2o27.apps.googleusercontent.com';
 const G={token:null,exp:0,client:null,email:'',folder:null};
 const gCid=()=>{try{return localStorage.getItem('mitrack.gcid')||GCID_DEFAULT}catch(e){return GCID_DEFAULT}};
 function gUi(){
