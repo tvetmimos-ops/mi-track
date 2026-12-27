@@ -219,6 +219,15 @@ pre.json{max-height:220px;overflow:auto;background:var(--card);border:1px solid 
       <input type="file" id="fIn" accept=".json,application/json" hidden><button class="btn dark" id="fPick">Choose file</button></div>
     <div class="card"><h3>Export a backup</h3><p>Saves every entry and your profile as one .json file. Do this at month end too.</p>
       <button class="btn dark" id="exBtn">Download backup</button> <button class="btn" id="cpBtn">Copy JSON</button></div>
+    <div class="card" id="gCard"><h3>Google Drive</h3>
+      <p id="gInfo">Save backups to your own Google Drive, in a folder called “Mi-Track Backups”. On any computer, sign in and restore the latest one.</p>
+      <div id="gSetup" hidden><label class="f" style="margin-bottom:10px"><span>Google Client ID (one-time setup)</span><input id="gCid" placeholder="xxxx.apps.googleusercontent.com"></label><button class="btn" id="gCidSave">Save Client ID</button></div>
+      <div id="gBtns" hidden>
+        <button class="btn dark" id="gUp">Back up to Drive</button> <button class="btn" id="gRes">Restore latest</button>
+        <p class="status" id="gWho" style="margin-top:10px"></p>
+        <button class="btn" id="gIn">Sign in with Google</button><button class="btn" id="gOut" hidden>Sign out of Google</button>
+      </div>
+    </div>
   </div>
   <p class="status" id="bSt" style="margin-top:18px"></p>
 </div></section>
@@ -537,16 +546,86 @@ $('#cpBtn').onclick=async()=>{try{await navigator.clipboard.writeText(backupJson
 $('#fPick').onclick=()=>$('#fIn').click();
 $('#fIn').onchange=async ev=>{
   const file=ev.target.files[0];ev.target.value='';if(!file)return;
-  try{const d=JSON.parse(await file.text());
+  openImport(await file.text(),file.name);
+};
+function openImport(text,name){
+  try{const d=JSON.parse(text);
     if(!d||!Array.isArray(d.entries))throw new Error('This file has no entries list.');
     if(d.format&&d.format!=='m-track-backup')throw new Error('Not an m-track-backup file.');
     const ents=d.entries.map(norm).filter(e=>isDate(e.date)&&e.tasks.length);
     pendingImport={entries:ents,profile:d.profile&&typeof d.profile==='object'?d.profile:null};
     const ms=[...new Set(ents.map(e=>e.date.slice(0,7)))].sort();
-    $('#iInfo').textContent=`${file.name}: ${ents.length} entries${ms.length?' from '+mLabel(ms[0])+(ms.length>1?' to '+mLabel(ms.at(-1)):''):''}${pendingImport.profile?', plus a profile':''}. Merge adds anything new and keeps what you have. Replace removes your current entries first.`;
+    $('#iInfo').textContent=`${name}: ${ents.length} entries${ms.length?' from '+mLabel(ms[0])+(ms.length>1?' to '+mLabel(ms.at(-1)):''):''}${pendingImport.profile?', plus a profile':''}. Merge adds anything new and keeps what you have. Replace removes your current entries first.`;
     $('#iDlg').showModal();
   }catch(e){$('#bSt').textContent='Could not read that file: '+e.message}
-};
+}
+
+/* ---------- Google Drive backup (works on the website, not inside Claude) ---------- */
+const GCID_DEFAULT='';
+const G={token:null,exp:0,client:null,email:'',folder:null};
+const gCid=()=>{try{return localStorage.getItem('mitrack.gcid')||GCID_DEFAULT}catch(e){return GCID_DEFAULT}};
+function gUi(){
+  const inClaude=!!(window.claude&&window.claude.use), cid=gCid();
+  if(inClaude){$('#gInfo').innerHTML='Google Drive backup works on your Mi-Track website: <a href="https://mi-track.netlify.app" target="_blank" rel="noopener">mi-track.netlify.app</a>';$('#gSetup').hidden=$('#gBtns').hidden=true;return}
+  $('#gSetup').hidden=!!cid;$('#gBtns').hidden=!cid;
+  const on=!!G.token&&Date.now()<G.exp;
+  if(cid)gLib().catch(()=>{});
+  $('#gIn').hidden=on;$('#gOut').hidden=!on;$('#gUp').hidden=$('#gRes').hidden=false;
+  $('#gWho').textContent=on?('Signed in'+(G.email?' as '+G.email:'')+'.'):'';
+}
+async function gLib(){if(!window.google?.accounts?.oauth2)await loadScript('https://accounts.google.com/gsi/client')}
+function gSignIn(prompt){
+  return new Promise(async(ok,no)=>{
+    try{await gLib()}catch(e){return no(new Error('Could not load Google sign-in. Check your internet connection.'))}
+    G.client=google.accounts.oauth2.initTokenClient({client_id:gCid(),scope:'https://www.googleapis.com/auth/drive.file',
+      callback:r=>{if(r.error)return no(new Error(r.error_description||r.error));G.token=r.access_token;G.exp=Date.now()+(r.expires_in-60)*1000;ok()},
+      error_callback:e=>no(new Error(e.type==='popup_closed'?'Sign-in window was closed.':e.type==='popup_failed_to_open'?'Pop-up was blocked. Allow pop-ups for this site.':(e.message||e.type)))});
+    G.client.requestAccessToken({prompt:prompt||''});
+  });
+}
+async function gReady(){if(!G.token||Date.now()>=G.exp){await gSignIn();await gWho()}}
+async function gApi(url,opt={}){
+  const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+G.token}});
+  if(r.status===401){G.token=null;gUi();throw new Error('Google sign-in expired. Please sign in again.')}
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(m||('Google Drive error '+r.status))}
+  return r;
+}
+async function gWho(){try{const r=await gApi('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');G.email=(await r.json()).user.emailAddress||''}catch(e){}gUi()}
+async function gFolder(){
+  if(G.folder)return G.folder;
+  const q=encodeURIComponent("appProperties has { key='mitrackFolder' and value='1' } and trashed=false");
+  const r=await(await gApi(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=1`)).json();
+  if(r.files&&r.files[0])return G.folder=r.files[0].id;
+  const c=await(await gApi('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:'Mi-Track Backups',mimeType:'application/vnd.google-apps.folder',appProperties:{mitrackFolder:'1'}})})).json();
+  return G.folder=c.id;
+}
+function gStamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`}
+function gWhen(iso){const d=new Date(iso);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+', '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+async function gBusy(btn,label,fn){const t=btn.textContent;btn.disabled=true;btn.textContent=label;try{await fn()}catch(e){$('#bSt').textContent=e.message}finally{btn.disabled=false;btn.textContent=t;gUi()}}
+$('#gCidSave').onclick=()=>{const v=$('#gCid').value.trim();if(!/\.apps\.googleusercontent\.com$/.test(v)){$('#bSt').textContent='That does not look like a Google Client ID. It ends with .apps.googleusercontent.com';return}
+  try{localStorage.setItem('mitrack.gcid',v)}catch(e){}$('#bSt').textContent='Client ID saved. You can sign in with Google now.';gUi()};
+$('#gIn').onclick=()=>gBusy($('#gIn'),'Signing in…',async()=>{await gSignIn('select_account');await gWho();$('#bSt').textContent='Signed in to Google.'});
+$('#gUp').onclick=()=>gBusy($('#gUp'),'Backing up…',async()=>{
+  await gReady();const folder=await gFolder(),name=`m-track-backup-${gStamp()}.json`,b='mitrack'+Math.random().toString(36).slice(2);
+  const meta={name,mimeType:'application/json',parents:[folder],appProperties:{mitrack:'1'}};
+  const body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${backupJson()}\r\n--${b}--`;
+  await gApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body});
+  $('#bSt').textContent=`Backed up to Google Drive as ${name} (${S.entries.length} entries).`;toast('Backed up to Drive');
+});
+$('#gRes').onclick=()=>gBusy($('#gRes'),'Finding latest…',async()=>{
+  await gReady();
+  const q=encodeURIComponent("appProperties has { key='mitrack' and value='1' } and trashed=false");
+  const r=await(await gApi(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=createdTime desc&pageSize=1&fields=files(id,name,createdTime)`)).json();
+  const f=r.files&&r.files[0];if(!f){$('#bSt').textContent='No Mi-Track backups found in your Google Drive yet.';return}
+  const text=await(await gApi(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).text();
+  openImport(text,`Latest Drive backup ${f.name} (saved ${gWhen(f.createdTime)})`);
+});
+$('#gOut').onclick=()=>{const t=G.token;G.token=null;G.email='';G.folder=null;
+  try{if(t&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(t,()=>{})}catch(e){}
+  $('#bSt').textContent='Signed out of Google.';gUi()};
+gUi();
+
 function doImport(replace){
   const p=pendingImport;if(!p)return;const before=new Set(S.entries.map(e=>e.date.slice(0,7)));
   const key=e=>e.date+'|'+e.tasks.join('\n');let added=0;
